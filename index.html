@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Trivia Familiar</title>
+<style>
+body { font-family: Arial; text-align: center; background:#111; color:white }
+button { padding:10px; margin:5px; font-size:16px }
+#answers button { display:block; width:60%; margin:10px auto }
+#timer { font-size:20px; margin:10px }
+</style>
+</head>
+
+<body>
+
+<h1>🎮 Trivia Familiar</h1>
+
+<div id="setup">
+<p>Jugadores (2 a 6):</p>
+<input type="number" id="players" min="2" max="6" value="2">
+
+<p>Elegí un tema:</p>
+<select id="theme">
+<option value="ciencia">Ciencia</option>
+<option value="matematica">Matemática</option>
+<option value="historia">Historia</option>
+<option value="deportes">Deportes</option>
+<option value="geografia">Geografía</option>
+</select><br><br>
+
+<button onclick="startGame()">Empezar</button>
+</div>
+
+<div id="game" style="display:none">
+<h2 id="turn"></h2>
+<div id="timer"></div>
+<h3 id="question"></h3>
+<div id="answers"></div>
+</div>
+
+<script>
+let currentPlayer = 1;
+let totalPlayers = 2;
+let currentQuestion;
+let timeLeft = 10;
+let timerInterval;
+let scores = [];
+let availableQuestions = [];
+
+const questions = {
+ciencia: [
+{q:"¿Cuál es el planeta más grande?", a:["Júpiter","Marte","Tierra"], c:0},
+{q:"¿Qué gas respiramos?", a:["Oxígeno","Hidrógeno","Helio"], c:0},
+{q:"¿Qué órgano bombea sangre?", a:["Pulmón","Cerebro","Corazón"], c:2},
+{q:"¿Cuántos estados del agua hay?", a:["2","3","4"], c:1},
+{q:"¿Qué estrella nos da luz?", a:["Luna","Sol","Marte"], c:1},
+{q:"¿Qué fuerza nos mantiene en el suelo?", a:["Gravedad","Magia","Imán"], c:0},
+{q:"¿Animal más rápido?", a:["León","Guepardo","Perro"], c:1},
+{q:"¿Qué parte ve?", a:["Ojo","Nariz","Oreja"], c:0},
+{q:"¿Qué planeta es rojo?", a:["Venus","Marte","Saturno"], c:1},
+{q:"¿Qué líquido es vital?", a:["Aceite","Agua","Gas"], c:1},
+{q:"¿Qué órgano respira?", a:["Pulmón","Hígado","Riñón"], c:0},
+{q:"¿Qué hay en el ADN?", a:["Información","Energía","Agua"], c:0},
+{q:"¿Metal líquido?", a:["Hierro","Mercurio","Plata"], c:1},
+{q:"¿Qué planeta tiene anillos?", a:["Saturno","Tierra","Marte"], c:0},
+{q:"¿Qué mide termómetro?", a:["Velocidad","Temperatura","Tiempo"], c:1},
+{q:"¿Qué astro gira la Tierra?", a:["Sol","Luna","Marte"], c:1},
+{q:"¿Qué animal pone huevos?", a:["Perro","Gallina","Vaca"], c:1},
+{q:"¿Qué produce energía?", a:["Sol","Roca","Arena"], c:0},
+{q:"¿Qué gas exhalamos?", a:["Oxígeno","CO2","Helio"], c:1},
+{q:"¿Qué órgano piensa?", a:["Cerebro","Pulmón","Corazón"], c:0}
+],
+matematica: [
+{q:"5+5",a:["8","10","12"],c:1},
+{q:"10-3",a:["7","5","6"],c:0},
+{q:"2x6",a:["12","10","8"],c:0},
+{q:"20÷4",a:["4","5","6"],c:1},
+{q:"3²",a:["6","9","3"],c:1},
+{q:"√16",a:["2","4","8"],c:1},
+{q:"7x7",a:["48","49","56"],c:1},
+{q:"15-5",a:["5","10","15"],c:1},
+{q:"9+1",a:["8","9","10"],c:2},
+{q:"12÷3",a:["3","4","5"],c:1},
+{q:"4x5",a:["20","15","10"],c:0},
+{q:"6+6",a:["10","11","12"],c:2},
+{q:"18-8",a:["9","10","11"],c:1},
+{q:"2x9",a:["18","16","20"],c:0},
+{q:"25÷5",a:["4","5","6"],c:1},
+{q:"10²",a:["20","100","10"],c:1},
+{q:"8x3",a:["21","24","26"],c:1},
+{q:"14-4",a:["10","12","8"],c:0},
+{q:"7+3",a:["9","10","11"],c:1},
+{q:"6²",a:["12","36","18"],c:1}
+],
+historia: [
+{q:"¿Primer presidente argentino?",a:["Rivadavia","San Martín","Belgrano"],c:0},
+{q:"¿Quién descubrió América?",a:["Colón","Magallanes","Da Vinci"],c:0},
+{q:"Año Revolución de Mayo",a:["1810","1816","1800"],c:0},
+{q:"¿Libertador de América?",a:["Belgrano","San Martín","Rosas"],c:1},
+{q:"¿Independencia Argentina?",a:["1810","1816","1820"],c:1},
+{q:"¿Quién creó la bandera?",a:["Belgrano","San Martín","Roca"],c:0},
+{q:"¿Imperio antiguo?",a:["Romano","Francés","Inglés"],c:0},
+{q:"¿Edad Media fue?",a:["Antigua","Moderna","Intermedia"],c:2},
+{q:"¿Capital del Imperio Romano?",a:["Atenas","Roma","París"],c:1},
+{q:"¿Primer hombre en la Luna?",a:["Armstrong","Aldrin","Gagarin"],c:0},
+{q:"¿Guerra mundial hubo?",a:["1","2","Ambas"],c:2},
+{q:"¿Año fin 2GM?",a:["1945","1939","1950"],c:0},
+{q:"¿Egipto tenía?",a:["Faraones","Reyes","Presidentes"],c:0},
+{q:"¿Roma usaba?",a:["Gladiadores","Samuráis","Caballeros"],c:0},
+{q:"¿Escritura antigua?",a:["Jeroglíficos","Latín","Inglés"],c:0},
+{q:"¿Grecia inventó?",a:["Democracia","Reyes","Imperios"],c:0},
+{q:"¿Muro famoso?",a:["China","Roma","París"],c:0},
+{q:"¿Revolución francesa?",a:["1789","1800","1700"],c:0},
+{q:"¿Colonias eran?",a:["Dependientes","Libres","Neutrales"],c:0},
+{q:"¿Edad Moderna sigue a?",a:["Media","Antigua","Contemporánea"],c:0}
+],
+deportes: [
+{q:"¿Cuántos jugadores fútbol?",a:["9","11","12"],c:1},
+{q:"¿Maradona era?",a:["Tenista","Futbolista","Boxeador"],c:1},
+{q:"¿Messi juega?",a:["Fútbol","Basket","Rugby"],c:0},
+{q:"¿Pelota naranja?",a:["Fútbol","Tenis","Basket"],c:2},
+{q:"¿Gol vale?",a:["1","2","3"],c:0},
+{q:"¿Cancha grande?",a:["Tenis","Fútbol","Ping pong"],c:1},
+{q:"¿Argentina ganó mundiales?",a:["2","3","4"],c:1},
+{q:"¿Pelé era?",a:["Brasileño","Argentino","Uruguayo"],c:0},
+{q:"¿Rugby se juega con?",a:["Pie","Mano","Cabeza"],c:1},
+{q:"¿NBA es?",a:["Fútbol","Basket","Hockey"],c:1},
+{q:"¿Usain Bolt?",a:["Nadador","Corredor","Futbolista"],c:1},
+{q:"¿Tenis usa?",a:["Raqueta","Palo","Bate"],c:0},
+{q:"¿Arco hay en?",a:["Fútbol","Basket","Tenis"],c:0},
+{q:"¿Gimnasia es?",a:["Deporte","Juego","Materia"],c:0},
+{q:"¿Fórmula 1 usa?",a:["Autos","Motos","Bicis"],c:0},
+{q:"¿Olimpíadas son?",a:["Cada año","4 años","10 años"],c:1},
+{q:"¿Maratón mide?",a:["10km","42km","100km"],c:1},
+{q:"¿Natación es en?",a:["Pista","Cancha","Piscina"],c:2},
+{q:"¿Boxeo usa?",a:["Guantes","Raqueta","Casco"],c:0},
+{q:"¿Handball usa?",a:["Manos","Pie","Cabeza"],c:0}
+],
+geografia: [
+{q:"Capital Argentina",a:["Rosario","Buenos Aires","Córdoba"],c:1},
+{q:"¿Continente Argentina?",a:["Europa","América","Asia"],c:1},
+{q:"¿Océano más grande?",a:["Atlántico","Pacífico","Índico"],c:1},
+{q:"¿País más grande?",a:["China","Rusia","EEUU"],c:1},
+{q:"¿Brasil está en?",a:["Europa","América","África"],c:1},
+{q:"¿Montaña más alta?",a:["Aconcagua","Everest","Alpes"],c:1},
+{q:"¿Río largo?",a:["Nilo","Amazonas","Paraná"],c:1},
+{q:"¿Clima frío?",a:["Tropical","Polar","Seco"],c:1},
+{q:"¿Desierto famoso?",a:["Sahara","Amazonas","Alpes"],c:0},
+{q:"¿Europa es?",a:["País","Ciudad","Continente"],c:2},
+{q:"¿África tiene?",a:["Selva","Hielo","Volcanes"],c:0},
+{q:"¿Polo Sur es?",a:["Frío","Cálido","Templado"],c:0},
+{q:"¿Isla es?",a:["Rodeada agua","Montaña","Río"],c:0},
+{q:"¿Cordillera en Argentina?",a:["Andes","Alpes","Himalaya"],c:0},
+{q:"¿Capital Francia?",a:["Roma","París","Madrid"],c:1},
+{q:"¿Asia es?",a:["País","Continente","Isla"],c:1},
+{q:"¿Mapa muestra?",a:["Personas","Lugares","Animales"],c:1},
+{q:"¿Antártida tiene?",a:["Desierto","Hielo","Selva"],c:1},
+{q:"¿Océano Atlántico baña?",a:["Argentina","China","Rusia"],c:0},
+{q:"¿Globo es?",a:["Plano","Esfera","Cuadrado"],c:1}
+]
+};
+
+function startGame(){
+  totalPlayers = parseInt(document.getElementById("players").value);
+  currentPlayer = 1;
+  scores = Array(totalPlayers).fill(0);
+
+  let theme = document.getElementById("theme").value;
+  availableQuestions = [...questions[theme]];
+
+  document.getElementById("setup").style.display="none";
+  document.getElementById("game").style.display="block";
+  nextQuestion();
+}
+
+function startTimer(){
+  clearInterval(timerInterval);
+  timeLeft = 10;
+  document.getElementById("timer").innerText = "⏱️ " + timeLeft;
+
+  timerInterval = setInterval(()=>{
+    timeLeft--;
+    document.getElementById("timer").innerText = "⏱️ " + timeLeft;
+    if(timeLeft <= 0){
+      clearInterval(timerInterval);
+      nextPlayer();
+    }
+  },1000);
+}
+
+function nextQuestion(){
+  if(availableQuestions.length === 0){
+    endGame();
+    return;
+  }
+
+  let index = Math.floor(Math.random() * availableQuestions.length);
+  currentQuestion = availableQuestions.splice(index,1)[0];
+
+  document.getElementById("turn").innerText =
+    "Jugador " + currentPlayer + " | Puntaje: " + scores[currentPlayer-1];
+
+  document.getElementById("question").innerText = currentQuestion.q;
+
+  let ansDiv = document.getElementById("answers");
+  ansDiv.innerHTML = "";
+
+  currentQuestion.a.forEach((txt,i)=>{
+    let b = document.createElement("button");
+    b.innerText = txt;
+    b.onclick = ()=>answer(i);
+    ansDiv.appendChild(b);
+  });
+
+  startTimer();
+}
+
+function answer(i){
+  clearInterval(timerInterval);
+  document.querySelectorAll("#answers button").forEach(b=>b.disabled=true);
+
+  if(i === currentQuestion.c){
+    scores[currentPlayer-1]++;
+    alert("✅ Correcto");
+  } else {
+    alert("❌ Incorrecto");
+  }
+  nextPlayer();
+}
+
+function nextPlayer(){
+  currentPlayer++;
+  if(currentPlayer > totalPlayers) currentPlayer = 1;
+  nextQuestion();
+}
+
+function endGame(){
+  let max = Math.max(...scores);
+  let winner = scores.indexOf(max) + 1;
+
+  alert(
+    "🏁 Fin del juego\n\n" +
+    scores.map((s,i)=>`Jugador ${i+1}: ${s} puntos`).join("\n") +
+    "\n\n🏆 Ganador: Jugador " + winner
+  );
+}
+</script>
+
+</body>
+</html>
